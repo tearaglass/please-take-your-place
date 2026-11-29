@@ -54,12 +54,22 @@ export function createRoom(container){
  const breachLines=[];for(let i=0;i<6;i++)breachLines.push(line([[-4,1.9+i*.16,-3.6],[0,1.7+i*.15,-2.2],[4,2+i*.1,-3.6]],0xa5aaa0));
  function setText(tag,text){if(tag.last===text)return;tag.last=text;const ctx=tag.c.getContext('2d');ctx.clearRect(0,0,256,64);ctx.font='24px monospace';ctx.textAlign='center';ctx.fillStyle='#eee3c4';ctx.fillText(text,128,40);tag.texture.needsUpdate=true;}
  function resize(low){const width=Math.min(low?CONFIG.lowWidth:CONFIG.width,Math.round(container.clientWidth*Math.min(devicePixelRatio,CONFIG.pixelRatio)));renderer.setSize(width,Math.round(width*.75),false)}
- function render(t,state,presence,pointer,still){
+ const SIT=new T.Color(0xe8ae61),VIOLATION=new T.Color(p.red),TUBE=new T.Color(0xc5d5b5),DEAD=new T.Color(0x23262a);
+ // Each failure removes a chair differently: power sinks it, broadcast collapses it,
+ // walls carry it out through the back wall, network drops it in quantized steps.
+ function leave(s,gone,kind,t){
+  s.chair.scale.set(1,1,1);s.chair.visible=gone<1;if(!gone)return;
+  if(kind==='power')s.chair.position.y=-1.5*gone*gone;
+  else if(kind==='broadcast')s.chair.scale.y=Math.max(.001,1-gone);
+  else if(kind==='walls'){s.chair.position.z+=(-6.5-s.chair.position.z)*gone;s.chair.position.x*=1-.3*gone}
+  else if(kind==='network'){const step=Math.floor(gone*7)/7,j=Math.sin(step*91.7)*.35*gone;s.chair.position.x+=j;s.chair.scale.setScalar(Math.max(.001,1-step))}
+ }
+ function render(t,state,presence,pointer,still,rounds={light:1,crt:1,flicker:0,chairs:[]},race={status:'watching'}){
  camera.position.set(still?0:pointer.x*.12,2.42+(still?0:pointer.y*.055),4.45);camera.lookAt(still?0:pointer.x*.055,1.35+(still?0:pointer.y*.04),-.65);
- ambient.intensity=.85+presence*.25;key.intensity=36+presence*9+(still?0:Math.sin(t*17)*.25);warm.intensity=5+state.seats.reduce((a,s)=>a+s.strength,0)*presence*.5;
- seats.forEach((s,i)=>{const v=state.seats[i],strength=v.strength*presence;s.chair.position.set(s.x*(1-.055*strength),0,s.z*(1-.055*strength));s.cup.rotation.y=strength*.8;s.glow.material.opacity=strength*.11+(i===4?state.acknowledgment*.2*presence:0);setText(s.tag,v.role?(i===4?'guest_004 / '+v.role:v.role)+(v.alternate?' / '+v.alternate:''):'');s.tag.mesh.quaternion.copy(camera.quaternion);s.tag.mesh.material.opacity=strength*.9;});
+ const L=rounds.light;renderer.toneMappingExposure=1.35*(.2+.8*L);ambient.intensity=(.85+presence*.25)*(.12+.88*L);key.intensity=(36+presence*9+(still?0:Math.sin(t*17)*.25))*L;warm.intensity=(5+state.seats.reduce((a,s)=>a+s.strength,0)*presence*.5)*(.45+.55*L);fluorescent.material.color.copy(DEAD).lerp(TUBE,L);
+ seats.forEach((s,i)=>{const v=state.seats[i],strength=v.strength*presence;s.chair.position.set(s.x*(1-.055*strength),0,s.z*(1-.055*strength));const out=rounds.chairs[i]||{gone:0};leave(s,out.gone,out.kind,t);s.cup.rotation.y=strength*.8;s.glow.material.opacity=(strength*.11+(i===4?state.acknowledgment*.2*presence:0))*(1-out.gone);if(i===4){const mine=race.status==='seated'?SIT:race.status==='violation'?VIOLATION:null;s.glow.material.color.copy(mine||SIT);if(mine)s.glow.material.opacity=Math.max(s.glow.material.opacity,(race.status==='seated'?.42:.36)+.06*Math.sin(t*6));}setText(s.tag,v.role?(i===4?'guest_004 / '+v.role:v.role)+(v.alternate?' / '+v.alternate:''):'');s.tag.mesh.quaternion.copy(camera.quaternion);s.tag.mesh.material.opacity=strength*.9;});
  wall.material.opacity=1-state.breach*.8*presence;breachLines.forEach(l=>l.visible=state.breach*presence>.05);setText(trace,'someone kept this place');trace.mesh.material.opacity=presence*Math.max(0,Math.min(1,(t-68)/4,(96-t)/5))*.45;
- crt.material.emissiveIntensity=.3+Math.sin(t*8)*.035;renderer.render(scene,camera);
+ crt.material.emissiveIntensity=(.3+Math.sin(t*8)*.035)*rounds.crt;renderer.render(scene,camera);
  }
  function dispose(){geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());renderer.dispose();renderer.domElement.remove()}
  return {render,resize,dispose,stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,width:renderer.domElement.width,height:renderer.domElement.height})};

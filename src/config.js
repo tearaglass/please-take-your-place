@@ -8,3 +8,12 @@ const lines = [
 ];
 export const COMMENTS = lines.map(([at,text,role],id)=>({id:`a${id}`,at,text,role,seat:CONFIG.roles[role],lane:(id*3)%7,local:false}));
 export const MOVEMENTS=['I. ARRIVAL','II. RECOGNITION','III. CONTRADICTION','IV. AFTER DINNER'];
+// Musical chairs: four infrastructure failures. `seat` is the chair scheduled to leave;
+// seat 4 (guest_004) is the viewer's and leaves instead only when the viewer loses that round.
+export const ROUNDS=[
+ {at:24,kind:'power',seat:3,light:.8,music:.8},
+ {at:48,kind:'broadcast',seat:2,light:.62,music:.6},
+ {at:76,kind:'walls',seat:1,light:.47,music:.42},
+ {at:96,kind:'network',seat:0,light:.34,music:0}
+];
+export const RACE={window:1.2,leave:3,resume:6,you:4};
